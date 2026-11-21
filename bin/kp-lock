@@ -1,0 +1,4 @@
+#!/bin/bash
+# Verrouille la base KeePass (oublie le mot de passe). Les clés SSH restent dans l'agent : keychain --clear pour les retirer.
+. "$(dirname "$0")/kp-env"
+id=$(kp_keyid) && keyctl unlink "$id" @u >/dev/null && echo "Base verrouillée." >&2 || echo "Base déjà verrouillée." >&2

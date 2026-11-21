@@ -1,0 +1,3 @@
+#!/bin/sh
+# Helper SSH_ASKPASS : fournit à ssh-add la passphrase de l'entrée KeePass $KP_ASKPASS_ENTRY
+exec "$(dirname "$0")/kp" get "$KP_ASKPASS_ENTRY"

@@ -1,0 +1,6 @@
+# Valeurs locales (voir .env.example)
+.env
+
+# Fichiers temporaires
+.tmp*/
+*.swp

@@ -1,0 +1,12 @@
+#!/bin/bash
+# Déverrouille la base KeePass pour la session : le mot de passe est gardé dans le
+# trousseau noyau (@u), en mémoire uniquement, et expire après KP_TIMEOUT secondes (8 h par défaut).
+# Charge ensuite les clés SSH (ssh-unlock), sauf si KP_NO_SSH=1.
+set -e; D="$(dirname "$0")"; . "$D/kp-env"; T="${KP_TIMEOUT:-28800}"
+if [ -t 0 ]; then read -rsp "Mot de passe de $(basename "$KP_DB") : " PW; echo >&2; else IFS= read -r PW; fi
+echo "$PW" | keepassxc-cli ls -q -k "$KP_KEYFILE" "$KP_DB" >/dev/null 2>&1 || { echo "kp-unlock : mot de passe incorrect" >&2; exit 1; }
+id=$(printf '%s' "$PW" | keyctl padd user "$KP_NAME" @u); unset PW
+keyctl setperm "$id" 0x3f030000      # possesseur : tout ; utilisateur : lecture seule
+keyctl timeout "$id" "$T"
+echo "Base déverrouillée pour $((T/3600)) h $((T%3600/60)) min (kp-lock pour verrouiller)." >&2
+[ -n "$KP_NO_SSH" ] || "$D/ssh-unlock"

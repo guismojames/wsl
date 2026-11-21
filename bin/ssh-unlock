@@ -1,0 +1,19 @@
+#!/bin/bash
+# Charge les clés SSH dans l'agent keychain (une fois par démarrage de WSL).
+# - Base KeePass déverrouillée (kp-unlock) : charge chaque entrée du groupe SSH/
+#   (fichier = attribut "path", passphrase = mot de passe de l'entrée), sans rien demander.
+# - Sinon : demande la passphrase de la clé $SSH_KEY (.env).
+# Les shells trouvent l'agent via ~/.keychain/<hôte>-sh, chargé par ~/.bashrc.
+D="$(dirname "$0")"; . "$D/kp-env"
+if kp_keyid >/dev/null; then
+  rc=0
+  while IFS= read -r n; do
+    case "$n" in ""|*/) continue ;; esac
+    e="SSH/$n"; p=$("$D/kp" get "$e" path 2>/dev/null)
+    [ -f "$p" ] || { echo "ssh-unlock : $e : clé introuvable (path='$p')" >&2; rc=1; continue; }
+    KP_ASKPASS_ENTRY="$e" SSH_ASKPASS="$D/kp-askpass" SSH_ASKPASS_REQUIRE=force \
+      keychain --quiet "$p" </dev/null && echo "ssh-unlock : $e chargée" >&2 || rc=1
+  done < <("$D/kp" ls SSH)
+  exit $rc
+fi
+exec keychain --quiet "${SSH_KEY:?SSH_KEY non défini dans .env}"

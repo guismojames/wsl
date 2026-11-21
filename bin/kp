@@ -1,0 +1,9 @@
+#!/bin/bash
+# kp <commande keepassxc-cli> [options] [entrée]   ex. : kp ls -R ; kp show -s -a Password GIT/github
+# kp get <entrée> [attribut]                        ex. : kp get GIT/github ; kp get SSH/p384 path
+. "$(dirname "$0")/kp-env"
+id=$(kp_keyid) || { echo "kp : base verrouillée, lancer kp-unlock" >&2; exit 1; }
+[ $# -ge 1 ] || { sed -n '2,3p' "$0" >&2; exit 2; }
+cmd=$1; shift
+if [ "$cmd" = get ]; then set -- -a "${2:-Password}" "$1"; cmd=show; fi
+keyctl pipe "$id" | keepassxc-cli "$cmd" -q -k "$KP_KEYFILE" "$KP_DB" "$@"
