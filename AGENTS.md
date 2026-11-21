@@ -42,7 +42,7 @@ set -a; . ./.env; set +a     # à refaire dans chaque shell avant de suivre la p
 | `WIN_HOME` | `/mnt/c/Users/${WIN_USER}` | profil Windows vu depuis WSL |
 | `DEV_DIR` | `/mnt/c/DEV` | dossier des outils et dépôts côté Windows |
 | `WIN_GIT` | `${DEV_DIR}/Git/cmd/git.exe` | Git for Windows |
-| `GIT_NAME`, `GIT_EMAIL` | `<Prénom NOM>`, `<email>` | identité Git (adresse vérifiée sur GitHub) |
+| `GIT_NAME`, `GIT_EMAIL` | `<Prénom NOM>`, `<id>+<login>@users.noreply.github.com` | identité Git. L'adresse noreply de GitHub (Settings > Emails) évite d'exposer l'e-mail personnel dans les commits publics, et GitHub la considère comme vérifiée. |
 | `GITHUB_LOGIN` | `<github_login>` | compte GitHub |
 | `SSH_DIR` | `${WIN_HOME}/.ssh` | clés SSH partagées Windows / WSL |
 | `SSH_KEY` | `${SSH_DIR}/<login>_p384` | clé d'authentification GitHub et de signature Git |
@@ -380,8 +380,12 @@ Fichier des signataires de confiance, partagé par Windows et WSL, pour que
 `git log --show-signature` valide les signatures localement :
 
 ```bash
-printf '%s namespaces="git" %s\n' "$GIT_EMAIL" "$(cut -d' ' -f1,2 "$SSH_KEY.pub")" > "$SSH_DIR/allowed_signers"
+f="$SSH_DIR/allowed_signers"
+grep -q "^$GIT_EMAIL " "$f" 2>/dev/null || printf '%s namespaces="git" %s\n' "$GIT_EMAIL" "$(cut -d' ' -f1,2 "$SSH_KEY.pub")" >> "$f"
 ```
+
+En cas de changement d'adresse, ajouter une ligne plutôt que de remplacer l'ancienne :
+les anciens commits restent ainsi vérifiables localement.
 
 WSL :
 
