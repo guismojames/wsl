@@ -38,6 +38,7 @@ kp-lock                    # verrouiller la base
 |---|---|
 | `kp-unlock` | Garde le mot de passe KeePass en mémoire (trousseau noyau, 8 h par défaut), charge les clés SSH et pré-charge les passphrases GPG. |
 | `kp`, `kp get` | Interrogent la base sans redemander le mot de passe. |
+| `kp-env` | `eval "$(kp-env VAR='Groupe/Entrée[:Attribut]' …)"` exporte des valeurs KeePass dans le shell, en une seule ouverture de la base. Si une référence manque, il n'exporte rien. |
 | `kp-put` | Range la valeur lue sur l'entrée standard dans le mot de passe d'une entrée, créée si besoin, sans l'afficher. Fermer KeePassXC avant. |
 | `kp-lock` | Oublie le mot de passe et les passphrases GPG. |
 | `ssh-unlock` | Charge les clés SSH dans l'agent. Il passe par KeePass si la base est déverrouillée, sinon il demande la passphrase. |
@@ -53,7 +54,7 @@ kp-lock                    # verrouiller la base
 │   .github/copilot-instructions.md   # liens symboliques → AGENTS.md
 ├── .env.example         # modèle des variables locales
 ├── .env                 # valeurs du poste (non versionné)
-└── bin/                 # kp, kp-put, kp-unlock, kp-lock, kp-askpass, ssh-unlock, gpg-unlock, install-links
+└── bin/                 # kp, kp-env, kp-put, kp-unlock, kp-lock, kp-askpass, ssh-unlock, gpg-unlock, install-links
 ```
 
 ## Sécurité
