@@ -1,4 +1,4 @@
 #!/bin/bash
 # Installe les commandes du dépôt dans ~/.local/bin (liens symboliques vers bin/).
 set -e; R="$(cd "$(dirname "$(readlink -f "$0")")" && pwd)"; mkdir -p ~/.local/bin
-for f in kp kp-env kp-unlock kp-lock kp-askpass ssh-unlock gpg-unlock; do ln -sfn "$R/$f" ~/.local/bin/$f; echo "~/.local/bin/$f -> $R/$f"; done
+for f in kp kp-env kp-put kp-unlock kp-lock kp-askpass ssh-unlock gpg-unlock; do ln -sfn "$R/$f" ~/.local/bin/$f; echo "~/.local/bin/$f -> $R/$f"; done
