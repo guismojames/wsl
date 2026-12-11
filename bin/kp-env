@@ -1,4 +1,9 @@
-# Paramètres communs aux commandes kp-* et ssh-unlock (sourcé, pas exécuté).
+#!/bin/bash
+# Paramètres communs aux commandes kp-* et ssh-unlock quand ce fichier est sourcé ;
+# exécuté, c'est la commande kp-env des .env (norme socle-commun docs/ENV.md) :
+#   eval "$(kp-env VAR='Groupe/Entrée[:Attribut]' …)"
+# Une seule ouverture de la base, sortie `export VAR='…'` à évaluer, tout ou rien :
+# code 2 si la base est verrouillée, code 1 et aucun export si une référence manque.
 # Charge le .env du dépôt (bin/../.env), en suivant les liens de ~/.local/bin.
 _kp_repo="$(cd "$(dirname "$(readlink -f "$0")")/.." && pwd)"
 if [ -f "$_kp_repo/.env" ]; then set -a; . "$_kp_repo/.env"; set +a
@@ -6,3 +11,38 @@ else echo "$(basename "$0") : $_kp_repo/.env absent (cp .env.example .env)" >&2;
 : "${KP_DB:?KP_DB non défini dans .env}" "${KP_KEYFILE:?KP_KEYFILE non défini dans .env}"
 KP_NAME="kp:$(basename "$KP_DB")"
 kp_keyid() { keyctl search @u user "$KP_NAME" 2>/dev/null; }
+
+if [ "${BASH_SOURCE[0]}" = "$0" ]; then
+  [ $# -ge 1 ] || { sed -n '3,6p' "$0" >&2; exit 64; }
+  _kp_id=$(kp_keyid) || { echo "kp-env : base verrouillée, lancer kp-unlock" >&2; exit 2; }
+  set -o pipefail
+  keyctl pipe "$_kp_id" | keepassxc-cli export -q -f xml -k "$KP_KEYFILE" "$KP_DB" | python3 -I -c '
+import re, shlex, sys
+import xml.etree.ElementTree as ET
+root = ET.parse(sys.stdin).getroot().find("Root/Group")
+entries = {}
+def walk(group, prefix):
+    for entry in group.findall("Entry"):
+        fields = {s.findtext("Key"): (s.findtext("Value") or "") for s in entry.findall("String")}
+        entries.setdefault(prefix + fields.get("Title", ""), fields)
+    for sub in group.findall("Group"):
+        walk(sub, prefix + (sub.findtext("Name") or "") + "/")
+walk(root, "")
+out, missing = [], []
+for arg in sys.argv[1:]:
+    var, sep, ref = arg.partition("=")
+    if not sep or not re.fullmatch(r"[A-Za-z_][A-Za-z0-9_]*", var):
+        sys.exit("kp-env : argument invalide (attendu VAR=Groupe/Entrée[:Attribut]) : " + var)
+    path, sep, attr = ref.partition(":")
+    fields = entries.get(path)
+    if fields is None or (attr or "Password") not in fields:
+        missing.append(var + " <- " + ref)
+    else:
+        out.append("export " + var + "=" + shlex.quote(fields[attr or "Password"]))
+if missing:
+    for m in missing:
+        print("kp-env : référence introuvable : " + m, file=sys.stderr)
+    sys.exit(1)
+print("\n".join(out))
+' "$@"
+fi

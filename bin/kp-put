@@ -1,0 +1,30 @@
+#!/bin/bash
+# kp-put <entrée> : range dans le mot de passe de l'entrée la valeur lue sur
+# l'entrée standard (une seule ligne), en créant l'entrée si elle n'existe pas.
+#   printf '%s' "$valeur" | kp-put GROUPE/entree
+#   openssl rand -base64 36 | kp-put GROUPE/entree
+# La valeur et le mot de passe maître ne sont jamais affichés ni passés en
+# argument. Base déverrouillée par kp-unlock. Fermer KeePassXC avant : il
+# écraserait la base en l'enregistrant.
+. "$(dirname "$0")/kp-env"
+set -euo pipefail
+[ $# -eq 1 ] || { sed -n '2,5p' "$0" >&2; exit 2; }
+entry=$1
+db=${KP_PUT_DB:-$KP_DB}
+id=$(kp_keyid) || { echo "kp-put : base verrouillée, lancer kp-unlock" >&2; exit 1; }
+
+IFS= read -r value || [ -n "${value:-}" ] || { echo "kp-put : aucune valeur sur l'entrée standard" >&2; exit 1; }
+value=${value%$'\r'}
+[ -n "$value" ] || { echo "kp-put : valeur vide refusée" >&2; exit 1; }
+if IFS= read -r _extra; then echo "kp-put : une seule ligne attendue" >&2; exit 1; fi
+
+master=$(keyctl pipe "$id")
+if printf '%s\n' "$master" | keepassxc-cli show -q -k "$KP_KEYFILE" "$db" "$entry" >/dev/null 2>&1; then
+  action=edit
+else
+  action=add
+fi
+printf '%s\n%s\n' "$master" "$value" \
+  | keepassxc-cli "$action" -q -p -k "$KP_KEYFILE" "$db" "$entry" >/dev/null
+unset master value
+echo "kp-put : $entry ($action)"
