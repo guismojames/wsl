@@ -1,0 +1,47 @@
+#!/bin/bash
+# Pré-charge dans gpg-agent la passphrase des clés GPG (une fois par démarrage de WSL).
+# - Chaque entrée du groupe GPG/ de la base KeePass : UserName = empreinte de la clé,
+#   mot de passe = passphrase. Elle est donnée à gpg-preset-passphrase pour chaque
+#   sous-clé secrète (keygrip), sur l'entrée standard : jamais en argument.
+# - GnuPG utilisé : celui de $GPG_BIN_DIR (.env, ex. GnuPG Windows), sinon celui de WSL.
+# - gpg-agent doit avoir "allow-preset-passphrase" dans son gpg-agent.conf.
+# Les passphrases restent dans l'agent jusqu'à son rechargement :
+#   gpg-unlock --forget   (lancé par kp-lock)
+D="$(dirname "$0")"; . "$D/kp-env"
+
+# gpg_tool <nom> : chemin de l'outil GnuPG, Windows (.exe) ou WSL.
+gpg_tool() {
+  if [ -n "$GPG_BIN_DIR" ]; then
+    for f in "$GPG_BIN_DIR/$1.exe" "$GPG_BIN_DIR/$1"; do [ -x "$f" ] && { echo "$f"; return; }; done
+    echo "gpg-unlock : $1 introuvable dans GPG_BIN_DIR=$GPG_BIN_DIR" >&2; return 1
+  fi
+  case "$1" in
+    gpg-preset-passphrase) echo /usr/lib/gnupg/gpg-preset-passphrase ;;
+    *) command -v "$1" ;;
+  esac
+}
+GPG=$(gpg_tool gpg) && PRESET=$(gpg_tool gpg-preset-passphrase) && GPGCONF=$(gpg_tool gpgconf) || exit 1
+
+if [ "$1" = "--forget" ]; then
+  "$GPGCONF" --reload gpg-agent && echo "gpg-unlock : passphrases GPG oubliées" >&2
+  exit
+fi
+
+kp_keyid >/dev/null || { echo "gpg-unlock : base verrouillée, lancer kp-unlock" >&2; exit 1; }
+entries=$("$D/kp" ls GPG 2>/dev/null) || exit 0   # pas de groupe GPG/ : rien à faire
+
+rc=0
+while IFS= read -r n; do
+  case "$n" in ""|*/|"[empty]") continue ;; esac
+  e="GPG/$n"; fpr=$("$D/kp" get "$e" UserName 2>/dev/null)
+  grips=$("$GPG" --batch --with-colons --with-keygrip --list-secret-keys "$fpr" 2>/dev/null \
+    | tr -d '\r' | awk -F: '$1 == "grp" { print $10 }')
+  [ -n "$fpr" ] && [ -n "$grips" ] || { echo "gpg-unlock : $e : clé secrète introuvable (UserName='$fpr')" >&2; rc=1; continue; }
+  ok=1
+  for g in $grips; do
+    "$D/kp" get "$e" | "$PRESET" --preset "$g" || ok=0
+  done
+  if [ $ok = 1 ]; then echo "gpg-unlock : $e chargée" >&2
+  else echo "gpg-unlock : $e : échec (allow-preset-passphrase dans gpg-agent.conf ?)" >&2; rc=1; fi
+done <<< "$entries"
+exit $rc

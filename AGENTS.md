@@ -48,6 +48,7 @@ set -a; . ./.env; set +a     # à refaire dans chaque shell avant de suivre la p
 | `SSH_KEY` | `${SSH_DIR}/<login>_p384` | clé d'authentification GitHub et de signature Git |
 | `KP_DB`, `KP_KEYFILE` | `${WIN_HOME}/OneDrive/.security/<base>.kdbx` / `.key` | base KeePass et fichier clé |
 | `KP_TIMEOUT` | `28800` | durée de déverrouillage de `kp-unlock`, en secondes |
+| `GPG_BIN_DIR` | `${DEV_DIR}/GnuPG/bin` | GnuPG qui détient les clés GPG (`gpg-unlock`) ; vide = GnuPG de WSL |
 
 Le `.env` ne contient **aucun secret**. Passphrases et tokens sont uniquement dans la base
 KeePass.
@@ -276,10 +277,27 @@ La base `${KP_DB}` s'ouvre avec un mot de passe **et** le fichier clé `${KP_KEY
 |---|---|---|---|
 | `SSH/<courbe>` | `<login>` | passphrase de la clé | `path` (clé privée), `path_pub`, `path_ppk`, `path_key`, `path_pem`, `path_ssh2`, `fingerprint` |
 | `GIT/github` | `${GITHUB_LOGIN}` | token GitHub | `mail`, `name`, `login`, `id`, `profile`, `signing_key` |
+| `GPG/<nom>` | empreinte de la clé GPG | passphrase de la clé | aucun |
 
 `ssh-unlock` charge toutes les entrées du groupe `SSH/` qui ont un attribut `path`.
 
 Pour une nouvelle clé SSH, il suffit donc d'ajouter une entrée de ce type.
+
+`gpg-unlock` charge toutes les entrées du groupe `GPG/` : il retrouve les sous-clés
+secrètes de l'empreinte (UserName) et donne la passphrase à `gpg-preset-passphrase`
+pour chacune, sur l'entrée standard. Pour une nouvelle clé GPG :
+
+```bash
+kp mkdir GPG                                   # une seule fois
+kp-put GPG/<nom>                               # passphrase sur l'entrée standard
+kp edit -u <empreinte> GPG/<nom>               # gpg --list-secret-keys --with-colons
+```
+
+Le gpg-agent concerné (celui de `${GPG_BIN_DIR}`, ou de WSL) doit accepter les
+passphrases pré-chargées : ajouter `allow-preset-passphrase` à son `gpg-agent.conf`
+(Windows : `%APPDATA%\gnupg\gpg-agent.conf`), puis `gpgconf --reload gpg-agent`.
+Une passphrase pré-chargée reste dans l'agent jusqu'à `kp-lock` (ou au redémarrage de
+l'agent) : elle n'expire pas avec `KP_TIMEOUT`.
 
 ### Création
 
@@ -319,15 +337,22 @@ bin/install-links
 
 | Commande | Effet |
 |---|---|
-| `kp-unlock` | demande le mot de passe KeePass, le garde **en mémoire uniquement** (trousseau noyau `keyctl`, lisible par le seul compte utilisateur) pendant `KP_TIMEOUT`, puis lance `ssh-unlock`. `KP_NO_SSH=1` désactive cette dernière étape. |
+| `kp-unlock` | demande le mot de passe KeePass, le garde **en mémoire uniquement** (trousseau noyau `keyctl`, lisible par le seul compte utilisateur) pendant `KP_TIMEOUT`, puis lance `ssh-unlock` et `gpg-unlock`. `KP_NO_SSH=1` ou `KP_NO_GPG=1` désactivent l'une de ces étapes. |
 | `kp <cmd> …` | n'importe quelle commande `keepassxc-cli` sans ressaisir le mot de passe, par exemple `kp ls -R` |
 | `kp get <entrée> [attribut]` | lit un mot de passe ou un attribut, par exemple `kp get GIT/github` ou `kp get SSH/p384 path` |
-| `kp-lock` | verrouille la base. Les clés SSH restent dans l'agent (`keychain --clear` pour les retirer). |
+| `kp-lock` | verrouille la base et fait oublier les passphrases GPG à gpg-agent. Les clés SSH restent dans l'agent (`keychain --clear` pour les retirer). |
 | `ssh-unlock` | charge les clés SSH dans l'agent `keychain` : sans rien demander si la base est déverrouillée, sinon en demandant la passphrase de `${SSH_KEY}` |
+| `gpg-unlock` | pré-charge dans gpg-agent la passphrase des clés du groupe `GPG/` (base déverrouillée requise). `gpg-unlock --forget` recharge l'agent, ce qui vide son cache. |
 
 **Au quotidien, il suffit d'un `kp-unlock` par démarrage de WSL.**
 
 Contrôle : `kp-unlock && kp ls -R && ssh-add -l && kp-lock`
+
+Contrôle GPG (signature sans saisie, pinentry désactivé) :
+
+```bash
+kp-unlock && echo t | "$GPG_BIN_DIR/gpg.exe" --batch --pinentry-mode cancel -u <empreinte> --clearsign >/dev/null && echo OK
+```
 
 ## 10. GitHub : authentification SSH
 
