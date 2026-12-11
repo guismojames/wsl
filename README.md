@@ -30,6 +30,7 @@ variables : `set -a; . ./.env; set +a`.
 kp-unlock                  # une fois par démarrage de WSL : base KeePass + clés SSH + GPG
 kp get GIT/github          # lire un secret sans ressaisir le mot de passe
 kp ls -R                   # n'importe quelle commande keepassxc-cli
+openssl rand -base64 36 | kp-put APP/token   # ranger un secret lu sur l'entrée standard
 kp-lock                    # verrouiller la base
 ```
 
@@ -37,6 +38,7 @@ kp-lock                    # verrouiller la base
 |---|---|
 | `kp-unlock` | Garde le mot de passe KeePass en mémoire (trousseau noyau, 8 h par défaut), charge les clés SSH et pré-charge les passphrases GPG. |
 | `kp`, `kp get` | Interrogent la base sans redemander le mot de passe. |
+| `kp-put` | Range la valeur lue sur l'entrée standard dans le mot de passe d'une entrée, créée si besoin, sans l'afficher. Fermer KeePassXC avant. |
 | `kp-lock` | Oublie le mot de passe et les passphrases GPG. |
 | `ssh-unlock` | Charge les clés SSH dans l'agent. Il passe par KeePass si la base est déverrouillée, sinon il demande la passphrase. |
 | `gpg-unlock` | Pré-charge dans gpg-agent la passphrase des clés GPG rangées dans KeePass (groupe `GPG/`). |
@@ -51,7 +53,7 @@ kp-lock                    # verrouiller la base
 │   .github/copilot-instructions.md   # liens symboliques → AGENTS.md
 ├── .env.example         # modèle des variables locales
 ├── .env                 # valeurs du poste (non versionné)
-└── bin/                 # kp, kp-unlock, kp-lock, kp-askpass, ssh-unlock, gpg-unlock, install-links
+└── bin/                 # kp, kp-put, kp-unlock, kp-lock, kp-askpass, ssh-unlock, gpg-unlock, install-links
 ```
 
 ## Sécurité
